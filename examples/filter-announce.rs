@@ -339,13 +339,13 @@ impl Filter for AnnounceFilter {
     fn on_filter_data_line(
         &mut self, 
         session: &Session,
-        line: &str
-    ) -> Vec<String> {
+        line: &[u8]
+    ) -> Vec<Vec<u8>> {
         eprintln!(
             "{:x}: filter-data-line: {}",
-            session.reqid, line
+            session.reqid, String::from_utf8_lossy(line)
         );
-        vec![line.to_string()]
+        vec![line.to_vec()]
     }
 
     fn on_filter_noop(

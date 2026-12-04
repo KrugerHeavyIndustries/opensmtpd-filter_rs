@@ -80,8 +80,9 @@ pub trait Filter {
         FilterResponse::Proceed
     }
 
-    fn on_filter_data_line(&mut self, session: &Session, line: &str) -> Vec<String> {
-        vec![line.to_string()]
+    /// `line` is raw message content: it is not guaranteed to be valid UTF-8.
+    fn on_filter_data_line(&mut self, session: &Session, line: &[u8]) -> Vec<Vec<u8>> {
+        vec![line.to_vec()]
     }
 
     fn on_filter_reset(&mut self, session: &Session) -> FilterResponse {

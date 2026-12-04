@@ -103,3 +103,30 @@ fn test_disconnect_with_421() {
         "expected disconnect with 421, got: {result_line}"
     );
 }
+
+struct PassthroughFilter;
+
+impl Filter for PassthroughFilter {}
+
+#[test]
+fn test_data_line_non_utf8_passes_through_unchanged() {
+    // "Caf\xe9" is Latin-1, not valid UTF-8; it must neither abort the runner
+    // nor be altered on the way back to smtpd.
+    let mut input = b"config|ready\n".to_vec();
+    input.extend_from_slice(b"filter|0.7|1234567890.123456789|smtp-in|data-line|abc123|def456|Caf\xe9\n");
+    input.extend_from_slice(b"filter|0.7|1234567890.123456789|smtp-in|data-line|abc123|def456|.\n");
+
+    let mut runner = SmtpFilterRunner::new(PassthroughFilter);
+    runner.register_filter_data_line();
+
+    let mut output = Vec::new();
+    runner.run_with(Cursor::new(input), &mut output).unwrap();
+
+    let expected: &[u8] = b"filter-dataline|0000000000abc123|0000000000def456|Caf\xe9\n\
+filter-dataline|0000000000abc123|0000000000def456|.\n";
+    assert!(
+        output.ends_with(expected),
+        "unexpected output: {}",
+        String::from_utf8_lossy(&output)
+    );
+}

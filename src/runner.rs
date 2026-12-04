@@ -247,7 +247,7 @@ impl<F: Filter> SmtpFilterRunner<F> {
         }
     }
 
-    pub fn run_with(&mut self, input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+    pub fn run_with(&mut self, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
         if self.registrations.is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -269,25 +269,38 @@ impl<F: Filter> SmtpFilterRunner<F> {
         writeln!(output, "register|ready")?;
         output.flush()?;
 
-        for line in input.lines() {
-            let line = line?;
-            if line.is_empty() {
+        // Read raw bytes rather than lines(): message content may legitimately
+        // contain 8-bit data that is not valid UTF-8.
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            if input.read_until(b'\n', &mut buf)? == 0 {
+                break;
+            }
+            if buf.last() == Some(&b'\n') {
+                buf.pop();
+                if buf.last() == Some(&b'\r') {
+                    buf.pop();
+                }
+            }
+            if buf.is_empty() {
                 continue;
             }
 
-            self.handle_line(&line, &mut output)?;
+            self.handle_line(&buf, &mut output)?;
             output.flush()?;
         }
 
         Ok(())
     }
 
-    fn handle_line(&mut self, line: &str, out: &mut impl Write) -> Result<(), ParseError> {
+    fn handle_line(&mut self, raw: &[u8], out: &mut impl Write) -> Result<(), ParseError> {
+        let line = String::from_utf8_lossy(raw);
         if line.starts_with("config|") {
-            return self.handle_config(line);
+            return self.handle_config(&line);
         }
 
-        let (event, params) = protocol::parse_event(line)?;
+        let (event, params) = protocol::parse_event(&line)?;
 
         let session = self
             .sessions
@@ -335,12 +348,15 @@ impl<F: Filter> SmtpFilterRunner<F> {
                 write_filter_response(out, event.reqid, event.token.unwrap_or(0), &response)?;
             }
             (FilterKind::Filter, Phase::DataLine) => {
-                let lines = self.filter.on_filter_data_line(session, params);
+                // The event prefix parse_event validated is pure ASCII, so it is
+                // byte-identical in `raw`; hand the filter the untouched payload.
+                let raw_params = &raw[line.len() - params.len()..];
+                let lines = self.filter.on_filter_data_line(session, raw_params);
                 let reqid = event.reqid;
                 let token = event.token.unwrap_or(0);
                 for l in &lines {
                     let msg = protocol::format_filter_dataline(reqid, token, l);
-                    out.write_all(msg.as_bytes())
+                    out.write_all(&msg)
                         .map_err(|e| ParseError(format!("write error: {e}")))?;
                 }
             }
