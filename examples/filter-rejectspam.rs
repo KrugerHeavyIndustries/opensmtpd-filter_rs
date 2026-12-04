@@ -32,15 +32,15 @@ impl Filter for SpamFilter {
         }
     }
 
-    fn on_filter_data_line(&mut self, _session: &Session, line: &str) -> Vec<String> {
+    fn on_filter_data_line(&mut self, _session: &Session, line: &[u8]) -> Vec<Vec<u8>> {
         // Add a header to all messages
-        if line == "." {
+        if line == b"." {
             vec![
-                "X-Filtered-By: opensmtpd-filter-rs".to_string(),
-                ".".to_string(),
+                b"X-Filtered-By: opensmtpd-filter-rs".to_vec(),
+                b".".to_vec(),
             ]
         } else {
-            vec![line.to_string()]
+            vec![line.to_vec()]
         }
     }
 

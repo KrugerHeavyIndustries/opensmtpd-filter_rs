@@ -248,6 +248,9 @@ pub fn format_filter_result(reqid: u64, token: u64, action: &str) -> String {
     format!("filter-result|{reqid:016x}|{token:016x}|{action}\n")
 }
 
-pub fn format_filter_dataline(reqid: u64, token: u64, line: &str) -> String {
-    format!("filter-dataline|{reqid:016x}|{token:016x}|{line}\n")
+pub fn format_filter_dataline(reqid: u64, token: u64, line: &[u8]) -> Vec<u8> {
+    let mut msg = format!("filter-dataline|{reqid:016x}|{token:016x}|").into_bytes();
+    msg.extend_from_slice(line);
+    msg.push(b'\n');
+    msg
 }

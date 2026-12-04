@@ -113,9 +113,9 @@ fn test_format_filter_result() {
 
 #[test]
 fn test_format_filter_dataline() {
-    let result = format_filter_dataline(0xabc123, 0xdef456, "Subject: Hello");
+    let result = format_filter_dataline(0xabc123, 0xdef456, b"Subject: Hello");
     assert_eq!(
         result,
-        "filter-dataline|0000000000abc123|0000000000def456|Subject: Hello\n"
+        b"filter-dataline|0000000000abc123|0000000000def456|Subject: Hello\n"
     );
 }
